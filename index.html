@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>AI-103 - Practice Tests</title>
+<meta name="description" content="Interactive practice tests for the Microsoft Azure AI Apps and Agents (AI-103) certification.">
+<meta name="theme-color" content="#0b0f17">
+<meta name="color-scheme" content="dark light">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🤖</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">🤖</div>
+      <div>
+        <h1>AI-103 - Practice Tests</h1>
+        <p id="poolInfo">Loading question bank…</p>
+      </div>
+    </div>
+    <div class="themes" role="group" aria-label="Colour theme">
+      <button data-theme-btn="dark" aria-pressed="false" title="Dark"><span aria-hidden="true">🌙</span><span class="lbl">Dark</span></button>
+      <button data-theme-btn="sepia" aria-pressed="false" title="Sepia"><span aria-hidden="true">📜</span><span class="lbl">Sepia</span></button>
+      <button data-theme-btn="light" aria-pressed="false" title="Light"><span aria-hidden="true">☀️</span><span class="lbl">Light</span></button>
+    </div>
+  </header>
+
+  <!-- ===== SETUP SCREEN ===== -->
+  <section id="screen-setup" class="card fade">
+    <h2>Test setup</h2>
+    <p class="sub">Pick the modules, the number of questions and the pass rate, then start the test.</p>
+
+    <label class="field">
+      <span>Modules <em class="field-val" id="modCount"></em></span>
+      <div class="mods" id="modChips"></div>
+    </label>
+
+    <div class="grid">
+      <label class="field">
+        <span>Number of questions <em class="field-val" id="countMax"></em></span>
+        <input type="number" id="count" min="1" value="5" step="1">
+        <div class="chips">
+          <button class="chip" data-count="5">5</button>
+          <button class="chip" data-count="10">10</button>
+          <button class="chip" data-count="20">20</button>
+          <button class="chip" data-count="40">40</button>
+          <button class="chip" data-count="80">80</button>
+        </div>
+      </label>
+
+      <label class="field">
+        <span>Pass rate <em class="field-val" id="passVal">90%</em></span>
+        <input type="range" id="pass" min="50" max="100" step="1" value="90">
+        <div class="chips">
+          <button class="chip" data-pass="70">70%</button>
+          <button class="chip" data-pass="85">85%</button>
+          <button class="chip" data-pass="90">90%</button>
+          <button class="chip" data-pass="100">100%</button>
+        </div>
+      </label>
+    </div>
+
+    <div id="loadBox" class="loadbox">
+      <span class="spinner" aria-hidden="true"></span>
+      <span id="loadMsg">Fetching questions from GitHub…</span>
+    </div>
+
+    <p id="setupErr" class="err hidden"></p>
+    <button class="btn btn-primary" id="startBtn" disabled>▶ Start Test</button>
+    <button class="btn btn-ghost hidden" id="retryBtn" style="width:100%;margin-top:10px">↻ Retry</button>
+  </section>
+
+  <!-- ===== QUESTION SCREEN ===== -->
+  <section id="screen-quiz" class="card hidden">
+    <div class="progress-head">
+      <span id="progLabel">Question 1 of 5</span>
+      <span id="progModule" class="prog-mod"></span>
+      <span id="progScore">Correct: 0</span>
+    </div>
+    <div class="bar"><i id="progBar"></i></div>
+
+    <span class="badge" id="qBadge">Single answer</span>
+    <p class="qtext" id="qText"></p>
+
+    <form class="options" id="qOptions"></form>
+
+    <div id="verdict" class="verdict hidden"></div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="checkBtn" style="margin-top:0">Check answer</button>
+      <button class="btn btn-primary hidden" id="nextBtn" style="margin-top:0">Next →</button>
+      <button class="btn btn-ghost" id="abortBtn">Quit</button>
+    </div>
+  </section>
+
+  <!-- ===== RESULT SCREEN ===== -->
+  <section id="screen-result" class="card hidden">
+    <div class="score">
+      <div class="ring" id="ring"><div><b id="ringPct">0%</b><small id="ringSub">0 / 0</small></div></div>
+      <p class="result-title" id="resTitle"></p>
+      <p class="sub" id="resSub" style="margin-bottom:0"></p>
+    </div>
+
+    <div class="stats">
+      <div class="stat"><b id="stCorrect">0</b><span>Correct</span></div>
+      <div class="stat"><b id="stWrong">0</b><span>Incorrect</span></div>
+      <div class="stat"><b id="stPass">0%</b><span>Pass rate</span></div>
+    </div>
+
+    <div class="review">
+      <h3>Answer review</h3>
+      <div id="reviewList"></div>
+    </div>
+
+    <div class="actions">
+      <button class="btn btn-primary" id="againBtn" style="margin-top:0">↻ New test</button>
+      <button class="btn btn-ghost" id="setupBtn">⚙ Change settings</button>
+    </div>
+  </section>
+
+  <footer>
+    Questions are fetched at runtime from the practice-question files of
+    <a href="https://github.com/himanshu231204/Microsoft-Azure-AI-103/tree/main/modules" target="_blank" rel="noopener noreferrer">himanshu231204/Microsoft-Azure-AI-103</a>.
+    Thanks for sharing them! · Good luck with your exam!
+  </footer>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ---------- Remote question source ---------- */
+  const REPO = 'himanshu231204/Microsoft-Azure-AI-103';
+  const BRANCH = 'main';
+  const RAW_BASE = `https://raw.githubusercontent.com/${REPO}/${BRANCH}/`;
+  const CDN_BASE = `https://cdn.jsdelivr.net/gh/${REPO}@${BRANCH}/`;
+  const TREE_API = `https://api.github.com/repos/${REPO}/git/trees/${BRANCH}?recursive=1`;
+  const BANK_FILE = /^modules\/[^/]+\/[^/]+\/practice-questions\.md$/;
+
+  /* Used when the GitHub tree API is unavailable (rate limit, blocked network, ...). */
+  const FALLBACK_PATHS = [
+    'modules/01-genai/01-plan-and-prepare/practice-questions.md',
+    'modules/01-genai/02-choose-deploy-models/practice-questions.md',
+    'modules/01-genai/03-develop-ai-app-foundry-sdk/practice-questions.md',
+    'modules/01-genai/04-prompt-flow/practice-questions.md',
+    'modules/01-genai/05-rag-solution/practice-questions.md',
+    'modules/01-genai/06-fine-tune-language-model/practice-questions.md',
+    'modules/01-genai/07-responsible-generative-ai/practice-questions.md',
+    'modules/01-genai/08-evaluate-genai-performance/practice-questions.md',
+    'modules/02-agents/01-develop-agents-foundry-vscode/practice-questions.md',
+    'modules/02-agents/02-integrate-custom-tools/practice-questions.md'
+  ];
+
+  const CACHE_KEY = 'ai103-bank-v1';
+  const CACHE_TTL = 24 * 60 * 60 * 1000; // 24 h
+
+  /* ---------- Theme ---------- */
+  const THEME_KEY = 'ai103-theme';
+  const THEMES = ['dark', 'sepia', 'light'];
+  const THEME_COLORS = { dark: '#0b0f17', sepia: '#f3e7d3', light: '#f4f6fb' };
+  const setTheme = (t) => {
+    const theme = THEMES.includes(t) ? t : 'dark';
+    document.documentElement.dataset.theme = theme;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', THEME_COLORS[theme]);
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    document.querySelectorAll('[data-theme-btn]').forEach((b) =>
+      b.setAttribute('aria-pressed', String(b.dataset.themeBtn === theme)));
+  };
+  document.querySelectorAll('[data-theme-btn]').forEach((b) =>
+    b.addEventListener('click', () => setTheme(b.dataset.themeBtn)));
+  let saved = null;
+  try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
+  setTheme(saved || 'dark');
+
+  /* ---------- Elements ---------- */
+  const $ = (id) => document.getElementById(id);
+  const screens = { setup: $('screen-setup'), quiz: $('screen-quiz'), result: $('screen-result') };
+  const show = (name) => {
+    Object.entries(screens).forEach(([k, el]) => {
+      el.classList.toggle('hidden', k !== name);
+      if (k === name) { el.classList.remove('fade'); void el.offsetWidth; el.classList.add('fade'); }
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  /* ---------- State ---------- */
+  let POOL = [];                 // every question from every module
+  let MODULES = [];              // [{ id, num, name, group, count }]
+  let selected = new Set();      // selected module ids
+  let quiz = null;
+
+  const shuffle = (arr) => {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+
+  /* ---------- Markdown → questions ----------
+     The upstream module files are generated independently, so each one formats
+     its questions slightly differently. Everything below is shaped by the real
+     files in himanshu231204/Microsoft-Azure-AI-103:
+
+     Question heads (both forms occur):
+       **12.** Question text              (bold marker only)
+       **12. Question text**              (whole line bold)
+
+     Options (both forms occur):
+       - A) option text
+       - A. option text
+       A) option text                     (no list marker)
+
+     Answers (three shapes occur):
+       | 12 | **B** | explanation |                       - one row per question
+       | 1 | B | 11 | C | 21 | A | ... |                   - four pairs per row
+       <details><summary>Answer</summary>**B** - why</details>   - inline, after the question
+     Anything else (titles, sections, score guides, footers) is ignored.        */
+
+  const clean = (s) => s
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, '')            // images
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')         // links → label
+    .replace(/`([^`]*)`/g, '$1')                     // inline code
+    .replace(/\*\*([^*]+)\*\*/g, '$1')               // bold
+    .replace(/\*([^*]+)\*/g, '$1')                   // italic
+    .replace(/<[^>]+>/g, ' ')                        // html tags
+    .replace(/^\s*(?:[-*+]\s+)?/, '')                // leading list marker
+    .replace(/\s+/g, ' ')
+    .trim();
+
+  const Q_HEAD = /^\s*\*\*\s*(?:Q\s*)?(\d+)\s*[.)]\s*(.+)$/;
+  const OPT_LINE = /^\s*(?:[-*+]\s+)?([A-F])\s*[).:]\s+(.+?)\s*$/;
+  const LETTERS = 'ABCDEF';
+
+  function qHead(line) {
+    const m = Q_HEAD.exec(line);
+    if (!m) return null;
+    const tail = m[2].replace(/^\*\*\s*/, '').replace(/\*\*\s*$/, '').trim();
+    if (tail.length < 3 || /^[\d)\]]/.test(tail)) return null;
+    return { n: Number(m[1]), text: clean(tail) };
+  }
+
+  /* Only accept an option line when its letter is the one expected next, so a
+     stray "E.g. ..." or "A. something" inside prose can never become an option. */
+  function optLine(line, slot) {
+    if (slot >= LETTERS.length) return null;
+    const m = OPT_LINE.exec(line);
+    if (!m || m[1] !== LETTERS[slot]) return null;
+    const text = clean(m[2]);
+    return text ? { key: m[1], text } : null;
+  }
+
+  function parseQuestions(md) {
+    const out = [];
+    let cur = null;
+    md.split(/\r?\n/).forEach((raw) => {
+      const line = raw.replace(/\s+$/, '');
+      const head = qHead(line);
+      if (head) {
+        if (cur && cur.options.length >= 2) out.push(cur);
+        cur = { n: head.n, text: head.text, options: [] };
+        return;
+      }
+      if (!cur) return;
+      const opt = optLine(line, cur.options.length);
+      if (opt) { cur.options.push(opt); return; }
+      // a second line of question prose (before the options start)
+      if (!cur.options.length && line.trim() && !/^#/.test(line) && !/^\s*</.test(line)) {
+        cur.text = (cur.text + ' ' + clean(line)).trim();
+      }
+    });
+    if (cur && cur.options.length >= 2) out.push(cur);
+    return out;
+  }
+
+  const ANS_KEY = /^\**\s*([A-F](?:\s*,\s*[A-F])*)\s*\**$/;
+  const ANS_Q = /^(?:Q\s*)?(\d+)$/;
+  const ANS_SPLIT = (cell) => cell.replace(/\*/g, '').split(',').map((s) => s.trim()).filter(Boolean);
+
+  function parseAnswers(md) {
+    const keys = {};
+    const expl = {};
+
+    /* 1) inline answer blocks: <details><summary>Answer</summary> ... </details> */
+    const details = /<details[^>]*>([\s\S]*?)<\/details>/gi;
+    let m;
+    while ((m = details.exec(md))) {
+      const nums = [...md.slice(0, m.index).matchAll(/\*\*\s*Q?\s*(\d+)\s*[.)]/g)];
+      if (!nums.length) continue;
+      const n = Number(nums[nums.length - 1][1]);
+      const body = m[1]
+        .replace(/<summary>[\s\S]*?<\/summary>/gi, '')
+        .replace(/<\/?summary>/gi, '')
+        .trim();
+      const b = /^\s*\*\*\s*([A-F])\s*[).]?\s*([\s\S]*?)\*\*\s*([\s\S]*)$/.exec(body);
+      if (!b) continue;
+      if (!keys[n]) keys[n] = [b[1]];
+      if (!expl[n]) expl[n] = clean(b[3]).replace(/^[\u2014\u2013-]\s*/, '') || clean(b[2]);
+    }
+
+    /* 2) answer tables: | Q | Answer | Explanation | and | Q | A | Q | A | ... | */
+    md.split(/\r?\n/).forEach((raw) => {
+      const line = raw.trim();
+      if (!line.startsWith('|') || !line.endsWith('|')) return;
+      const cells = line.slice(1, -1).split('|').map((c) => c.trim());
+      // paired layout
+      if (cells.length >= 4 && cells.length % 2 === 0 &&
+          cells.every((c, i) => (i % 2 ? ANS_KEY.test(c) : ANS_Q.test(c)))) {
+        for (let i = 0; i < cells.length; i += 2) {
+          const n = Number(cells[i]);
+          if (!keys[n]) keys[n] = ANS_SPLIT(cells[i + 1]);
+        }
+        return;
+      }
+      // question | answer | explanation
+      if (cells.length >= 3 && ANS_Q.test(cells[0]) && ANS_KEY.test(cells[1])) {
+        const n = Number(cells[0]);
+        if (!keys[n]) keys[n] = ANS_SPLIT(cells[1]);
+        const e = clean(cells.slice(2).join(' '));
+        if (e && !expl[n]) expl[n] = e;
+      }
+    });
+
+    return { keys, expl };
+  }
+
+  /* modules/01-genai/02-choose-deploy-models/practice-questions.md → "1.2 Choose and deploy models" */
+  const MODULE_NAMES = {
+    '01-genai/01-plan-and-prepare': 'Plan and prepare',
+    '01-genai/02-choose-deploy-models': 'Choose and deploy models',
+    '01-genai/03-develop-ai-app-foundry-sdk': 'Develop AI app with Foundry SDK',
+    '01-genai/04-prompt-flow': 'Prompt flow',
+    '01-genai/05-rag-solution': 'RAG solution',
+    '01-genai/06-fine-tune-language-model': 'Fine-tune a language model',
+    '01-genai/07-responsible-generative-ai': 'Responsible generative AI',
+    '01-genai/08-evaluate-genai-performance': 'Evaluate GenAI performance',
+    '02-agents/01-develop-agents-foundry-vscode': 'Develop agents with Foundry and VS Code',
+    '02-agents/02-integrate-custom-tools': 'Integrate custom tools'
+  };
+  /* Used for modules added upstream after this file was written. */
+  const ACRONYMS = { ai: 'AI', sdk: 'SDK', rag: 'RAG', genai: 'GenAI', mcp: 'MCP', vs: 'VS', api: 'API', iq: 'IQ', ui: 'UI' };
+  const slugTitle = (sub) => sub
+    .replace(/^\d+[-_]?/, '')
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((w) => ACRONYMS[w.toLowerCase()] || w.charAt(0).toUpperCase() + w.slice(1))
+    .join(' ');
+
+  function moduleInfo(path) {
+    const parts = path.split('/');
+    const group = parts[1] || 'module';
+    const sub = parts[2] || group;
+    const g = (/(\d+)/.exec(group) || [])[1];
+    const s = (/(\d+)/.exec(sub) || [])[1];
+    return {
+      id: path,
+      group,
+      num: g && s ? `${Number(g)}.${Number(s)}` : '',
+      name: MODULE_NAMES[`${group}/${sub}`] || slugTitle(sub)
+    };
+  }
+
+  /* One markdown file → question objects. Questions without a usable answer key
+     are dropped: they could never be scored. */
+  function parseBankFile(path, md) {
+    const mod = moduleInfo(path);
+    const ans = parseAnswers(md);
+    const out = [];
+    parseQuestions(md).forEach((q) => {
+      const keys = (ans.keys[q.n] || []).filter((k) => q.options.some((o) => o.key === k));
+      if (!q.text || q.options.length < 2 || !keys.length) return;
+      out.push({
+        text: q.text,
+        module: mod,
+        expl: ans.expl[q.n] || '',
+        multi: keys.length > 1,
+        options: q.options.map((o) => ({ text: o.text, correct: keys.includes(o.key) }))
+      });
+    });
+    return out;
+  }
+
+  function parseBank(files) {
+    const bank = [];
+    Object.keys(files).sort().forEach((path) => {
+      bank.push(...parseBankFile(path, files[path]));
+    });
+    return bank;
+  }
+
+  /* ---------- Cache ---------- */
+  const readCache = () => {
+    try {
+      const raw = localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      const c = JSON.parse(raw);
+      return c && c.files && typeof c.files === 'object' && Object.keys(c.files).length ? c : null;
+    } catch (e) { return null; }
+  };
+  const writeCache = (files) => {
+    try { localStorage.setItem(CACHE_KEY, JSON.stringify({ at: Date.now(), files })); } catch (e) {}
+  };
+
+  /* ---------- Loading ---------- */
+  const loadBox = $('loadBox'), loadMsg = $('loadMsg'), setupErr = $('setupErr'), retryBtn = $('retryBtn');
+
+  function poolReady(bank, note) {
+    POOL = bank;
+
+    const byId = new Map();
+    POOL.forEach((q) => {
+      const m = q.module;
+      if (!byId.has(m.id)) byId.set(m.id, { ...m, count: 0 });
+      byId.get(m.id).count++;
+    });
+    MODULES = [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+
+    // keep the user's choice across refreshes, default to everything
+    const prev = [...selected].filter((id) => byId.has(id));
+    selected = new Set(prev.length ? prev : MODULES.map((m) => m.id));
+
+    renderModules();
+    applyModules();
+
+    loadBox.className = 'loadbox ok';
+    loadMsg.textContent = note;
+    setupErr.classList.add('hidden');
+    retryBtn.classList.add('hidden');
+    $('startBtn').disabled = false;
+  }
+
+  function poolFailed(reason) {
+    $('poolInfo').textContent = 'Question bank unavailable';
+    loadBox.className = 'loadbox bad';
+    loadMsg.textContent = 'Could not download the questions.';
+    setupErr.classList.remove('hidden');
+    setupErr.textContent = reason + ' The questions are downloaded from GitHub, so an internet connection is required.';
+    retryBtn.classList.remove('hidden');
+    $('startBtn').disabled = true;
+  }
+
+  async function fetchText(url) {
+    const r = await fetch(url, { cache: 'no-cache', mode: 'cors' });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const text = await r.text();
+    if (text.length < 500) throw new Error('unexpected response');
+    return text;
+  }
+
+  async function fetchFile(path) {
+    let lastErr = null;
+    for (const base of [RAW_BASE, CDN_BASE]) {
+      try { return await fetchText(base + path); } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('all sources failed');
+  }
+
+  /* Discover every practice-questions.md through the GitHub tree API, so new
+     modules show up without touching this file. Falls back to the known list. */
+  async function discoverPaths() {
+    try {
+      const r = await fetch(TREE_API, { cache: 'no-store', mode: 'cors' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const json = await r.json();
+      const paths = (json.tree || [])
+        .filter((t) => t.type === 'blob' && BANK_FILE.test(t.path))
+        .map((t) => t.path)
+        .sort();
+      if (paths.length) return paths;
+    } catch (e) { /* fall through to the static list */ }
+    return FALLBACK_PATHS.slice().sort();
+  }
+
+  async function downloadBank(onProgress) {
+    const paths = await discoverPaths();
+    const files = {};
+    let done = 0;
+    await Promise.all(paths.map(async (path) => {
+      try { files[path] = await fetchFile(path); } catch (e) { /* skip a broken module */ }
+      done++;
+      if (onProgress) onProgress(done, paths.length);
+    }));
+    if (!Object.keys(files).length) throw new Error('no practice-question file could be downloaded');
+    return files;
+  }
+
+  async function loadPool() {
+    loadBox.className = 'loadbox';
+    loadMsg.textContent = 'Fetching questions from GitHub…';
+    setupErr.classList.add('hidden');
+    retryBtn.classList.add('hidden');
+    $('startBtn').disabled = true;
+
+    const cached = readCache();
+    const fresh = cached && (Date.now() - cached.at) < CACHE_TTL;
+
+    if (fresh) {
+      const qs = parseBank(cached.files);
+      if (qs.length) {
+        poolReady(qs, 'Loaded from your local cache · source: himanshu231204 on GitHub');
+        refreshInBackground();
+        return;
+      }
+    }
+
+    try {
+      const files = await downloadBank((done, total) => {
+        loadMsg.textContent = `Downloading module question banks… ${done}/${total}`;
+      });
+      const qs = parseBank(files);
+      if (!qs.length) throw new Error('no questions found in the source files');
+      writeCache(files);
+      const mods = new Set(qs.map((q) => q.module.id)).size;
+      poolReady(qs, `Downloaded from himanshu231204 on GitHub · ${mods} modules · cached for offline use`);
+    } catch (err) {
+      if (cached) {
+        const qs = parseBank(cached.files);
+        if (qs.length) {
+          poolReady(qs, 'Offline - using the cached copy of the questions');
+          return;
+        }
+      }
+      poolFailed('Reason: ' + ((err && err.message) || err) + '.');
+    }
+  }
+
+  /* Silent refresh: the cached bank is already on screen, so it must not touch the
+     load indicator (a failed refresh would leave a stale "downloading" message). */
+  async function refreshInBackground() {
+    try {
+      const files = await downloadBank();
+      const qs = parseBank(files);
+      if (!qs.length) return;
+      writeCache(files);
+      if (!quiz) poolReady(qs, 'Updated from himanshu231204 on GitHub');
+    } catch (e) { /* keep the cached bank */ }
+  }
+
+  retryBtn.addEventListener('click', loadPool);
+
+  /* ---------- Module picker ---------- */
+  const chipWrap = $('modChips');
+
+  function renderModules() {
+    chipWrap.innerHTML = '';
+    const all = document.createElement('button');
+    all.type = 'button';
+    all.className = 'chip mod';
+    all.dataset.mod = '*';
+    all.setAttribute('aria-label', 'All modules');
+    const allLbl = document.createElement('span');
+    allLbl.className = 'lbl';
+    allLbl.textContent = 'All modules';
+    all.appendChild(allLbl);
+    chipWrap.appendChild(all);
+
+    MODULES.forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip mod';
+      b.dataset.mod = m.id;
+      const label = (m.num ? m.num + ' ' : '') + m.name;
+      b.title = `${m.group}/${m.name} · ${m.count} questions`;
+      b.setAttribute('aria-label', `${label}, ${m.count} questions`);
+      const lbl = document.createElement('span');
+      lbl.className = 'lbl';
+      lbl.textContent = label;
+      const cnt = document.createElement('span');
+      cnt.className = 'cnt';
+      cnt.setAttribute('aria-hidden', 'true');
+      cnt.textContent = m.count;
+      b.append(lbl, cnt);
+      chipWrap.appendChild(b);
+    });
+    syncChips();
+  }
+
+  function syncChips() {
+    const all = selected.size === MODULES.length && MODULES.length > 0;
+    chipWrap.querySelectorAll('[data-mod]').forEach((b) => {
+      const on = b.dataset.mod === '*' ? all : selected.has(b.dataset.mod);
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+    $('modCount').textContent = `${selected.size} of ${MODULES.length}`;
+  }
+
+  chipWrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-mod]');
+    if (!btn) return;
+    if (btn.dataset.mod === '*') {
+      selected = new Set(MODULES.map((m) => m.id));
+    } else {
+      const id = btn.dataset.mod;
+      if (selected.has(id)) {
+        if (selected.size === 1) return;   // never leave the pool empty
+        selected.delete(id);
+      } else {
+        selected.add(id);
+      }
+    }
+    syncChips();
+    applyModules();
+  });
+
+  const activePool = () => POOL.filter((q) => selected.has(q.module.id));
+
+  function applyModules() {
+    const pool = activePool();
+    $('poolInfo').textContent = `Question bank: ${pool.length} questions · ${selected.size} of ${MODULES.length} modules`;
+    $('countMax').textContent = `max ${pool.length}`;
+    $('count').max = pool.length;
+    if (Number($('count').value) > pool.length) $('count').value = pool.length;
+    $('startBtn').disabled = !pool.length;
+  }
+
+  /* ---------- Setup controls ---------- */
+  const passInput = $('pass'), countInput = $('count');
+  passInput.addEventListener('input', () => { $('passVal').textContent = passInput.value + '%'; });
+  document.querySelectorAll('[data-count]').forEach((c) => c.addEventListener('click', () => {
+    const max = activePool().length;
+    countInput.value = Math.min(Number(c.dataset.count), max || Number(c.dataset.count));
+  }));
+  document.querySelectorAll('[data-pass]').forEach((c) => c.addEventListener('click', () => {
+    passInput.value = c.dataset.pass;
+    $('passVal').textContent = c.dataset.pass + '%';
+  }));
+
+  /* ---------- Start ---------- */
+  $('startBtn').addEventListener('click', () => {
+    const err = $('setupErr');
+    const pool = activePool();
+    let n = Math.floor(Number(countInput.value));
+    const pass = Math.floor(Number(passInput.value));
+    if (!pool.length) return;
+    if (!Number.isFinite(n) || n < 1) {
+      err.textContent = 'Enter the number of questions (minimum 1).';
+      err.classList.remove('hidden');
+      return;
+    }
+    if (n > pool.length) n = pool.length;
+    countInput.value = n;
+    err.classList.add('hidden');
+
+    quiz = {
+      questions: shuffle(pool).slice(0, n).map((q) => ({ ...q, options: shuffle(q.options) })),
+      pass, idx: 0, correct: 0, answers: [], locked: false
+    };
+    renderQuestion();
+    show('quiz');
+  });
+
+  /* ---------- Render a question ---------- */
+  function renderQuestion() {
+    const q = quiz.questions[quiz.idx];
+    const total = quiz.questions.length;
+    quiz.locked = false;
+
+    $('progLabel').textContent = `Question ${quiz.idx + 1} of ${total}`;
+    $('progModule').textContent = (q.module.num ? q.module.num + ' ' : '') + q.module.name;
+    $('progScore').textContent = `Correct: ${quiz.correct}`;
+    $('progBar').style.width = (quiz.idx / total) * 100 + '%';
+
+    const nCorrect = q.options.filter((o) => o.correct).length;
+    $('qBadge').textContent = q.multi ? `Select ${nCorrect} answers` : 'Single answer';
+    $('qText').textContent = q.text;
+
+    const form = $('qOptions');
+    form.classList.remove('locked');
+    form.innerHTML = '';
+    q.options.forEach((o, i) => {
+      const lab = document.createElement('label');
+      lab.className = 'opt';
+      lab.dataset.i = i;
+      const inp = document.createElement('input');
+      inp.type = q.multi ? 'checkbox' : 'radio';
+      inp.name = 'opt';
+      inp.value = String(i);
+      const span = document.createElement('span');
+      span.textContent = o.text;
+      lab.append(inp, span);
+      inp.addEventListener('change', () => {
+        form.querySelectorAll('.opt').forEach((el) => {
+          el.classList.toggle('picked', el.querySelector('input').checked);
+        });
+      });
+      form.appendChild(lab);
+    });
+
+    $('verdict').classList.add('hidden');
+    $('checkBtn').classList.remove('hidden');
+    $('nextBtn').classList.add('hidden');
+    $('nextBtn').textContent = quiz.idx === total - 1 ? 'Finish test →' : 'Next →';
+  }
+
+  /* ---------- Check the answer ---------- */
+  $('checkBtn').addEventListener('click', () => {
+    if (quiz.locked) return;
+    const q = quiz.questions[quiz.idx];
+    const form = $('qOptions');
+    const picked = [...form.querySelectorAll('input')].map((i) => i.checked);
+
+    if (!picked.some(Boolean)) {
+      const v = $('verdict');
+      v.classList.remove('hidden');
+      v.className = 'verdict bad';
+      v.textContent = '⚠ Select at least one answer.';
+      return;
+    }
+
+    quiz.locked = true;
+    form.classList.add('locked');
+    form.querySelectorAll('input').forEach((i) => { i.disabled = true; });
+
+    const isCorrect = q.options.every((o, i) => o.correct === picked[i]);
+    if (isCorrect) quiz.correct++;
+
+    form.querySelectorAll('.opt').forEach((el, i) => {
+      const o = q.options[i];
+      el.classList.remove('picked');
+      if (o.correct) {
+        el.classList.add('correct');
+        el.insertAdjacentHTML('beforeend', '<span class="mark">✓</span>');
+      } else if (picked[i]) {
+        el.classList.add('wrong');
+        el.insertAdjacentHTML('beforeend', '<span class="mark">✕</span>');
+      }
+    });
+
+    const v = $('verdict');
+    v.classList.remove('hidden');
+    v.className = 'verdict ' + (isCorrect ? 'ok' : 'bad');
+    v.textContent = isCorrect
+      ? '✓ Correct! Well done.'
+      : '✕ Incorrect. The correct answers are highlighted in green.';
+
+    quiz.answers.push({
+      text: q.text,
+      module: (q.module.num ? q.module.num + ' ' : '') + q.module.name,
+      expl: q.expl,
+      correct: isCorrect,
+      picked: q.options.filter((_, i) => picked[i]).map((o) => o.text),
+      right: q.options.filter((o) => o.correct).map((o) => o.text)
+    });
+
+    $('progScore').textContent = `Correct: ${quiz.correct}`;
+    $('progBar').style.width = ((quiz.idx + 1) / quiz.questions.length) * 100 + '%';
+    $('checkBtn').classList.add('hidden');
+    $('nextBtn').classList.remove('hidden');
+    $('nextBtn').focus();
+  });
+
+  /* ---------- Next question ---------- */
+  $('nextBtn').addEventListener('click', () => {
+    if (quiz.idx < quiz.questions.length - 1) { quiz.idx++; renderQuestion(); }
+    else renderResult();
+  });
+
+  $('abortBtn').addEventListener('click', () => {
+    if (confirm('Quit the test?')) { quiz = null; show('setup'); }
+  });
+
+  /* ---------- Result ---------- */
+  function renderResult() {
+    const total = quiz.questions.length;
+    const pct = Math.round((quiz.correct / total) * 100);
+    const passed = pct >= quiz.pass;
+    const tone = passed ? 'var(--ok)' : 'var(--bad)';
+
+    $('ring').style.background = `conic-gradient(${tone} ${pct}%, var(--surface-2) 0)`;
+    $('ringPct').textContent = pct + '%';
+    $('ringPct').style.color = tone;
+    $('ringSub').textContent = `${quiz.correct} / ${total}`;
+    $('resTitle').textContent = passed ? '🎉 Test passed!' : '❌ Test failed';
+    $('resTitle').style.color = tone;
+    $('resSub').textContent = passed
+      ? `You scored ${pct}% against a required pass rate of ${quiz.pass}%. Great job!`
+      : `You scored ${pct}% against a required pass rate of ${quiz.pass}%. ` +
+        `You are ${quiz.pass - pct} percentage points short - give it another try.`;
+
+    $('stCorrect').textContent = quiz.correct;
+    $('stCorrect').style.color = 'var(--ok)';
+    $('stWrong').textContent = total - quiz.correct;
+    $('stWrong').style.color = 'var(--bad)';
+    $('stPass').textContent = quiz.pass + '%';
+
+    const list = $('reviewList');
+    list.innerHTML = '';
+    quiz.answers.forEach((a, i) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'rev-item ' + (a.correct ? 'ok' : 'bad');
+      const ic = document.createElement('span');
+      ic.className = 'ic';
+      ic.textContent = a.correct ? '✓' : '✕';
+      const body = document.createElement('div');
+      const t = document.createElement('div');
+      t.textContent = `${i + 1}. ${a.text}`;
+      const mod = document.createElement('div');
+      mod.className = 'rev-mod';
+      mod.textContent = a.module;
+      body.append(t, mod);
+      if (!a.correct) {
+        const det = document.createElement('details');
+        det.className = 'rev';
+        const sum = document.createElement('summary');
+        sum.textContent = 'Show the correct answer';
+        const ans = document.createElement('div');
+        ans.className = 'ans';
+        const right = document.createElement('div');
+        right.innerHTML = 'Correct: <b></b>';
+        right.querySelector('b').textContent = a.right.join(' • ');
+        const mine = document.createElement('div');
+        mine.textContent = 'Your answer: ' + (a.picked.join(' • ') || '-');
+        ans.append(right, mine);
+        if (a.expl) {
+          const ex = document.createElement('div');
+          ex.className = 'expl';
+          ex.textContent = a.expl;
+          ans.appendChild(ex);
+        }
+        det.append(sum, ans);
+        body.appendChild(det);
+      }
+      wrap.append(ic, body);
+      list.appendChild(wrap);
+    });
+
+    show('result');
+  }
+
+  $('againBtn').addEventListener('click', () => $('startBtn').click());
+  $('setupBtn').addEventListener('click', () => show('setup'));
+
+  /* Everything is wired up - start downloading (a cached bank renders immediately,
+     so this must run last, after every const it touches has been initialised). */
+  loadPool();
+})();
+</script>
+</body>
+</html>
