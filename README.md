@@ -4,7 +4,19 @@ A zero-dependency, single-page practice-test app for the **Microsoft Azure AI Ap
 
 No build step, no npm, no framework.
 
-**Just open** https://blazej-stanisz.github.io/AI-103-Practice-Tests/
+## Running it
+
+Open `index.html` in any browser (double-clicking the file is enough), or serve the folder:
+
+```
+python -m http.server 8000
+```
+
+An internet connection is needed the first time, because the questions are downloaded from GitHub.
+
+**GitHub Pages:** `https://blazej-stanisz.github.io/AI-103-Practice-Tests/` needs either a public repository
+or a plan that allows Pages on private repositories. This repository is private, so Pages is not enabled yet;
+make it public and switch Pages on in *Settings - Pages* to publish that URL.
 
 ---
 
